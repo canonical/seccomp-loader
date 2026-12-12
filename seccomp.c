@@ -45,6 +45,17 @@ FILE* sc_must_read_and_validate_header_from_file(const char *profile_path, struc
 	if (hdr->header[0] != 'S' || hdr->header[1] != 'C') {
 		die("unexpected seccomp header: %x%x", hdr->header[0], hdr->header[1]);
 	}
+
+	if(hdr->version != 0x1)
+	{
+		die("unexpected seccomp version: %x", hdr->version);
+	}
+
+	if(hdr->unrestricted != 0x0 || hdr->unrestricted != 0x1)
+	{
+		die("unexpected seccomp unrestricted: %x", hdr->unrestricted);
+	}
+
 	if (hdr->len_filter > MAX_BPF_SIZE) {
 		die("allow filter size too big %u", hdr->len_filter);
 	}
