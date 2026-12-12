@@ -36,11 +36,21 @@ FILE* sc_must_read_and_validate_header_from_file(const char *profile_path, struc
 	}
 	size_t num_read = fread(hdr, 1, sizeof(struct sc_seccomp_file_header), file);
 	if (ferror(file) != 0) {
+		fclose(file);
 		die("cannot read seccomp profile %s", profile_path);
 	}
 	if (num_read < sizeof(struct sc_seccomp_file_header)) {
+		fclose(file);
 		die("short read on seccomp header: %zu", num_read);
 	}
+
+	if(hdr->len_filter > MAX_BPF_SIZE)
+	{
+		fclose(file);
+		fprintf(stderr, "Filter length %u exceeds MAX_BPF_SIZE(%u)", hdr->len_filter, MAX_BPF_SIZE);
+		return NULL;
+	}
+
 	return file;
 }
 
@@ -49,14 +59,17 @@ void sc_must_read_filter_from_file(FILE *file, uint32_t len_bytes, struct sock_f
 	prog->len = len_bytes / sizeof(struct sock_filter);
 	prog->filter = (struct sock_filter *)malloc(MAX_BPF_SIZE);
 	if (prog->filter == NULL) {
+		fclose(file);
 		die("cannot allocate %u bytes of memory for seccomp filter ", len_bytes);
 	}
-	size_t num_read = fread(prog->filter, 1, len_bytes, file);
+	size_t num_read = fread(prog->filter, sizeof(struct sock_filter), prog->len, file);
 	if (ferror(file)) {
-		die("cannot read filter");
+		fclose(file);
+		die("cannot read filter. errorno: %d", errno);
 	}
-	if (num_read != len_bytes) {
-		die("short read for filter %zu != %i", num_read, len_bytes);
+	if (num_read != prog->len) {
+		fclose(file);
+		die("short read for filter. Read %zd out of %d filters", num_read, prog->len);
 	}
 }
 
