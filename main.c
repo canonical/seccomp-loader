@@ -12,6 +12,11 @@ int main(int argc, char **argv) {
 
 	const char *profile_path = argv[1];
 	FILE *file  = sc_must_read_and_validate_header_from_file(profile_path, &hdr);
+	if (hdr.unrestricted) {
+		// unrestricted profiles have no filter to apply
+		fclose(file);
+		return 0;
+	}
 	sc_must_read_filter_from_file(file, hdr.len_filter, &prog_allow);
 
 

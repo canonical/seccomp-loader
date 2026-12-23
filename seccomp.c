@@ -41,6 +41,12 @@ FILE* sc_must_read_and_validate_header_from_file(const char *profile_path, struc
 	if (num_read < sizeof(struct sc_seccomp_file_header)) {
 		die("short read on seccomp header: %zu", num_read);
 	}
+	if (hdr->version != 1) {
+		die("unsupported seccomp profile version: %u", hdr->version);
+	}
+	if (hdr->unrestricted > 1) {
+		die("invalid unrestricted value in seccomp profile: %u", hdr->unrestricted);
+	}
 	return file;
 }
 
@@ -56,7 +62,7 @@ void sc_must_read_filter_from_file(FILE *file, uint32_t len_bytes, struct sock_f
 		die("cannot read filter");
 	}
 	if (num_read != len_bytes) {
-		die("short read for filter %zu != %i", num_read, len_bytes);
+		die("short read for filter %zu != %u", num_read, len_bytes);
 	}
 }
 
