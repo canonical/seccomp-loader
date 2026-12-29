@@ -41,11 +41,40 @@ FILE* sc_must_read_and_validate_header_from_file(const char *profile_path, struc
 	if (num_read < sizeof(struct sc_seccomp_file_header)) {
 		die("short read on seccomp header: %zu", num_read);
 	}
+
+    if (hdr->header[0] != 'S' || hdr->header[1] != 'C') {
+        die("invalid seccomp profile magic");
+    }
+
+    if (hdr->version != 1) {
+        die("unsupported seccomp profile version: %u",
+            hdr->version);
+    }
+
+    if (hdr->unrestricted > 1) {
+        die("invalid unrestricted flag: %u",
+            hdr->unrestricted);
+    }
+
+    if (hdr->len_filter == 0 ||
+        hdr->len_filter > MAX_BPF_SIZE ||
+        hdr->len_filter % sizeof(struct sock_filter) != 0) {
+        die("invalid seccomp filter length: %u",
+            hdr->len_filter);
+    }
+
 	return file;
 }
 
 void sc_must_read_filter_from_file(FILE *file, uint32_t len_bytes, struct sock_fprog *prog)
 {
+	if (len_bytes == 0 || len_bytes > MAX_BPF_SIZE) {
+    	die("invalid seccomp filter size: %u", len_bytes);
+	}
+
+	if (len_bytes % sizeof(struct sock_filter) != 0) {
+		die("seccomp filter size is not instruction-aligned");
+	}
 	prog->len = len_bytes / sizeof(struct sock_filter);
 	prog->filter = (struct sock_filter *)malloc(MAX_BPF_SIZE);
 	if (prog->filter == NULL) {
